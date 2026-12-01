@@ -66,6 +66,9 @@ just test-tmt readonly
   to the version in bootc's `.github/actions/install-tmt`, in a venv.
 - The CI environment those scripts export (`LIBVIRT_DEFAULT_URI`, `ARCH`)
   lands in `~/.config/bootc-host.env`, which `~/.bashrc` loads.
+- OS Login creates your user without subordinate UIDs and GIDs, which
+  rootless podman needs to unpack bootc's base images. The setup gives it a
+  65536-ID range in `/etc/subuid` and `/etc/subgid`.
 
 `bootc-host-setup` runs with sudo from the `main` branch of
 bootc-dev/actions, as in bootc's CI. Set `BOOTC_ACTIONS_REF` to a commit to

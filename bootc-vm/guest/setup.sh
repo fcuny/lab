@@ -27,6 +27,30 @@ install_packages() {
     libvirt-dev python3-dev python3-venv
 }
 
+# OS Login creates the operator's user without subordinate UIDs and GIDs.
+# Rootless podman needs them to unpack images whose files belong to other
+# users, such as bootc's base images. Give the user the first 65536-ID range
+# after every existing one, in whichever file lacks an entry.
+configure_subids() {
+  local file kind start changed=false
+  step "Configuring subordinate UIDs and GIDs for $USER"
+  start=$(awk -F: '$2 + $3 > end { end = $2 + $3 } END { print (end > 100000 ? end : 100000) }' /etc/subuid /etc/subgid)
+  for kind in uid gid; do
+    file=/etc/sub$kind
+    if awk -F: -v u="$USER" '$1 == u { found = 1 } END { exit !found }' "$file"; then
+      echo "$file already has $USER"
+      continue
+    fi
+    sudo usermod "--add-sub${kind}s" "$start-$((start + 65535))" "$USER"
+    echo "$file: $USER gets $start-$((start + 65535))"
+    changed=true
+  done
+  # Podman keeps the old user namespace until told to rebuild it.
+  if $changed; then
+    podman system migrate
+  fi
+}
+
 fetch_actions() {
   step "Fetching bootc-dev/actions at $actions_ref"
   if [ ! -d "$actions_dir/.git" ]; then
@@ -122,6 +146,7 @@ configure_sshd() {
 }
 
 install_packages
+configure_subids
 fetch_actions
 host_setup
 install_rust
